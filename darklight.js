@@ -16,6 +16,8 @@ function DarkLightGame()
 	var initialised = false;
 	var keysDown = {};
 	var timeAnimate;
+	var STEP = 1000 / 60;
+	var pending = 0;
 
 	var walls = [];
 	var lightwaves = [];
@@ -155,32 +157,82 @@ function DarkLightGame()
 	//////////////////////VARIABLES OF EVENTS
 
 	var mx, my; //X AND Y OF MOUSE CLICK
-	var mouseX, mouseY; //X AND Y OF MOUSE POSITION
+	var mouseX = width, mouseY = height/2; //X AND Y OF MOUSE POSITION
 
 	//EVENT LISTENERS
 
+	var arrowsToWasd = {37: 65, 38: 87, 39: 68, 40: 83};	//arrow keys move the player too
+
 	window.addEventListener('keydown', function(e)		//Event listener for key presses
 		{
-			keysDown[e.keyCode] = true, false;
+			keysDown[arrowsToWasd[e.keyCode] || e.keyCode] = true;
+
+			if (e.keyCode == 13 && e.target.tagName != 'BUTTON' && e.target.tagName != 'A')	//ENTER starts or restarts
+			{
+				startMusic();
+				if (gamestate == 0) startGame();
+				else if (gamestate == 5 || gamestate == -1) gamestate = 0;
+			}
 
 		});
 	window.addEventListener('keyup', function(e)		//Event listener for key releases
 		{
-			delete keysDown[e.keyCode];
+			delete keysDown[arrowsToWasd[e.keyCode] || e.keyCode];
 
 		});
 
-	music.addEventListener('ended', function() {
-    this.currentTime = 0;
-    this.play();
-}, false);
+	window.addEventListener('blur', function() { keysDown = {}; });	//a key released outside the window would stick
+
+	music.loop = true;
+
+	//Browsers only allow sound after a click or a key press
+	function startMusic()
+	{
+		if (music.paused && !music.muted) music.play().catch(function() {});
+	}
+
+	this.toggleMute = function()
+	{
+		music.muted = !music.muted;
+		if (music.muted) music.pause(); else startMusic();
+		return music.muted;
+	}
+
+	this.hold = function(keyCode, down)					//used by the on-screen buttons
+	{
+		if (down) keysDown[keyCode] = true; else delete keysDown[keyCode];
+	}
+
+	//Pointer position in canvas pixels, whatever size the canvas is displayed at
+	function toCanvas(ev)
+	{
+		var box = canvas.getBoundingClientRect();
+		return {
+			x: (ev.clientX - box.left) * width / box.width,
+			y: (ev.clientY - box.top) * height / box.height
+		};
+	}
+
+	function startGame()
+	{
+		gamestate = 1;
+		tutorialtimer = 0;
+		SetFloorTexture();
+		SetUpLevel();
+
+		lightwaves.splice(0, lightwaves.length);
+		rocks.splice(0, rocks.length);
+	}
 
 	//LISENING FOR MOUSE EVENT
 	canvas.addEventListener('click', function canvas_click(ev)  //Detecting mouse CLICK
 	{
 
-	mx = ev.clientX - canvas.offsetLeft; //Pointer Horizontal coord - Pixels off set from Left
-	my = ev.clientY - canvas.offsetTop;  //Pointer Vertical coord - Pixels off set from Right
+	startMusic();
+
+	var pos = toCanvas(ev);
+	mx = pos.x;
+	my = pos.y;
 
 	switch (gamestate)
 	{
@@ -192,14 +244,13 @@ function DarkLightGame()
 		if (mx > buttons[0].x && mx < buttons[0].x + buttons[0].width
 			&& my > buttons[0].y && my < buttons[0].y + buttons[0].height)
 		{
-			gamestate =1;
-			SetFloorTexture();
-			SetUpLevel();
-
-			lightwaves.splice(0, lightwaves.length);
-			rocks.splice(0, rocks.length);
+			startGame();
 		}
 
+		break;
+		case 5:
+		case -1:
+			gamestate = 0;
 		break;
 		case 1:
 		case 2:
@@ -239,17 +290,19 @@ function DarkLightGame()
 
 	});
 
-	canvas.addEventListener('mousemove',function canvas_mousemove(ev) //Detecting mouse position (X,Y)
+	function trackPointer(ev) //Detecting mouse position (X,Y)
 	{
-
-	mouseX = ev.clientX - canvas.offsetLeft; //Pointer Horizontal coord - Pixels off set from Left
-	mouseY = ev.clientY - canvas.offsetTop; //Pointer Vertical coord - Pixels off set from Right
-
-	});
+		var pos = toCanvas(ev);
+		mouseX = pos.x;
+		mouseY = pos.y;
+	}
+	canvas.addEventListener('pointermove', trackPointer);
+	canvas.addEventListener('pointerdown', trackPointer);
 
 	document.onkeydown = function(scrollLock)			//Disables scrolling on page caused by using the arrow keys
 	{
 		scrollLock = scrollLock || window.event;
+		if (scrollLock.target.tagName == 'BUTTON' || scrollLock.target.tagName == 'A') return;
 		var keyCode = scrollLock.keyCode;
 		if (keyCode >= 37 && keyCode <= 40 || keyCode == 32)
 		{
@@ -388,8 +441,8 @@ function DarkLightGame()
 						break;
 
 						case 3:
-						this.x = 520;
-						this.y = 60;
+						this.x = 560;	//level start; 520,60 was past half of the level
+						this.y = 590;
 						break;
 
 						case 4:
@@ -1380,7 +1433,7 @@ function DarkLightGame()
 			this.theta += 0.1;
 
 			ctx.font = "20px Pixellari";
-			ctx.fillText("Press space to start over", width/2 - 50, height - 100);
+			ctx.fillText("Press space or tap to start over", width/2 - 130, height - 100);
 
 			Player.lives =3
 		}
@@ -1405,7 +1458,7 @@ function DarkLightGame()
 			this.theta += 0.1;
 
 			ctx.font = "20px Pixellari";
-			ctx.fillText("Press space to start over", width/2 - 50, height - 100);
+			ctx.fillText("Press space or tap to start over", width/2 - 130, height - 100);
 
 			Player.lives = 3;
 		}
@@ -1704,14 +1757,6 @@ function DarkLightGame()
 		button1.setup("Assets/UI/play_small.png");
 		buttons.push(button1);
 
-		music.play();
-
-
-
-
-
-
-
 	}
 
 	function SetFloorTexture()
@@ -1928,13 +1973,18 @@ function DarkLightGame()
 			return false;
 		}
 
-		var now = new Date().getTime(),
-		dt = now - (timeAnimate || now);
+		//Speeds are per frame, so run at a steady 60 steps per second on any display
+		var now = performance.now();
+		pending = Math.min(pending + now - (timeAnimate || now), 100);
 		timeAnimate = now;
+		if (pending < STEP - 2) return;
 
+		while (pending >= STEP - 2)
+		{
+			pending -= STEP;
+			Update();
+		}
 		clear();
-
-		Update();
 		Draw();
 
 		if (32 in keysDown)	//SPACE
@@ -1979,11 +2029,6 @@ function DarkLightGame()
 			SetFloorTexture();
 		 	gamestate = 4;
 		 }*/
-		 if (53 in keysDown)
-		 	{
-		 		gamestate = 5;
-		 	}
-
 		 if (gamestate == 5 || gamestate == -1)
 		 {
 		 	if (32 in keysDown)
