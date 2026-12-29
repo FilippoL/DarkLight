@@ -4,7 +4,7 @@ A top-down browser game drawn on an HTML canvas: you move a character through da
 
 ## Status
 
-A 2017 project, not maintained.
+Made for Global Game Jam 2016, so very old by now; the repository history starts in 2017. Not maintained.
 
 ## Running it
 
@@ -16,7 +16,7 @@ python3 -m http.server
 
 ## Controls
 
-Mouse to aim and click to throw; keyboard to move.
+W A S D to move, mouse to aim, left click to throw a stone.
 
 ## Layout
 
